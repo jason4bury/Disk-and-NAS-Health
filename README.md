@@ -6,7 +6,7 @@
 
 Free space, drive health and the biggest folders, for this PC, your NAS and other drives, in one window.
 
-![Version](https://img.shields.io/badge/version-v1.02-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Disk-and-NAS-Health)
+![Version](https://img.shields.io/badge/version-v1.03-blue) ![Platform](https://img.shields.io/badge/platform-Windows-0078D6) ![PowerShell](https://img.shields.io/badge/PowerShell-5.1-5391FE) ![Licence](https://img.shields.io/badge/licence-MIT-green) ![Last commit](https://img.shields.io/github/last-commit/jason4bury/Disk-and-NAS-Health)
 
 ## ✨ Features
 
@@ -43,7 +43,7 @@ Disk and NAS Health is a PowerShell/WPF tool that checks every drive on your PC 
 
 ## 📦 Installation
 
-1. Download `Disk-and-NAS-Health-v1.02.zip` from the [latest release](../../releases/latest).
+1. Download `Disk-and-NAS-Health-v1.03.zip` from the [latest release](../../releases/latest).
 2. Right-click the zip, choose **Properties**, tick **Unblock** and click OK, *before* extracting it. (Or, after extracting, run `Get-ChildItem -Recurse 'Disk and NAS Health v1.01' | Unblock-File` in PowerShell.) Files from the internet carry Windows' Mark of the Web, which makes Windows warn about or block scripts.
 3. Extract it anywhere. You get a `Disk and NAS Health v1.01` folder.
 4. Double-click **Disk and NAS Health.cmd** in that folder. It makes a **Disk and NAS Health** shortcut in the folder and in the Start menu, then starts it.

@@ -35,7 +35,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Disk and NAS Health v<version>".
 $script:AppName     = 'Disk and NAS Health'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for checking free space, drive health and the biggest folders on a PC, a Synology NAS and other drives'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Disk-and-NAS-Health'
@@ -393,9 +393,11 @@ function Get-SettingNumber([string]$Name, [double]$Default) {
 # ---------------------------------------------------------------------------
 $script:Palettes = @{
     Light = @{ Bg = '#F3F4F6'; Header = '#FFFFFF'; Card = '#FFFFFF'; Input = '#FFFFFF'; Fg = '#1F2937'; Muted = '#6B7280'; Border = '#E2E5E9'
-               Accent = '#2563EB'; Good = '#15803D'; Warn = '#B45309'; Bad = '#DC2626'; Unknown = '#8A9099'; BarBg = '#E5E7EB'; BtnBg = '#F9FAFB'; Banner = '#FEF3C7' }
+               Accent = '#2563EB'; Good = '#15803D'; Warn = '#B45309'; Bad = '#DC2626'; Unknown = '#8A9099'; BarBg = '#E5E7EB'; BtnBg = '#F9FAFB'; Banner = '#FEF3C7'
+               ScrollThumb = '#C9CDD8'; ScrollThumbHover = '#8A90A2'; ScrollThumbDrag = '#5A6072' }
     Dark  = @{ Bg = '#1C1D20'; Header = '#25272B'; Card = '#2B2D31'; Input = '#1F2023'; Fg = '#E6E7EA'; Muted = '#A0A4AB'; Border = '#3C3F45'
-               Accent = '#5B9BFF'; Good = '#34C46A'; Warn = '#F2A93B'; Bad = '#FF6B6B'; Unknown = '#8A9099'; BarBg = '#3C3F45'; BtnBg = '#33363B'; Banner = '#3D3420' }
+               Accent = '#5B9BFF'; Good = '#34C46A'; Warn = '#F2A93B'; Bad = '#FF6B6B'; Unknown = '#8A9099'; BarBg = '#3C3F45'; BtnBg = '#33363B'; Banner = '#3D3420'
+               ScrollThumb = '#3E4350'; ScrollThumbHover = '#8E95A6'; ScrollThumbDrag = '#A3A9B8' }
 }
 
 function Test-DarkTheme {
@@ -492,6 +494,75 @@ $script:StyleXaml = @'
         </Setter.Value>
     </Setter>
 </Style>
+<!-- Slim rounded scrollbar, as in the Home Launcher: a thin handle with no arrow buttons on a
+     clear track. It widens a little while the pointer is over the bar and darkens on hover and drag. -->
+<Style TargetType="ScrollBar">
+    <Setter Property="Background" Value="Transparent"/>
+    <Style.Triggers>
+        <Trigger Property="Orientation" Value="Vertical">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="MinWidth" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" IsTabStop="False"/></Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbBar" Width="6" Margin="0,3" CornerRadius="4" HorizontalAlignment="Center" Background="{DynamicResource ScrollThumb}"/>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True"><Setter TargetName="ThumbBar" Property="Width" Value="9"/></DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource ScrollThumbHover}"/></Trigger>
+                                                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource ScrollThumbDrag}"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" IsTabStop="False"/></Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Trigger>
+        <Trigger Property="Orientation" Value="Horizontal">
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="MinHeight" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" Focusable="False" IsTabStop="False"/></Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border x:Name="ThumbBar" Height="6" Margin="3,0" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource ScrollThumb}"/>
+                                                <ControlTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}" Value="True"><Setter TargetName="ThumbBar" Property="Height" Value="9"/></DataTrigger>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource ScrollThumbHover}"/></Trigger>
+                                                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="ThumbBar" Property="Background" Value="{DynamicResource ScrollThumbDrag}"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" Focusable="False" IsTabStop="False"/></Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Trigger>
+    </Style.Triggers>
+</Style>
+<!-- The small square where the two scrollbars meet: clear, not light grey. -->
+<Style TargetType="ScrollViewer"><Style.Resources><SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/></Style.Resources></Style>
 <Style TargetType="ListView">
     <Setter Property="Background" Value="{DynamicResource Card}"/>
     <Setter Property="Foreground" Value="{DynamicResource Fg}"/>

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.03] - 2026-11-30
+### Changed
+- Slim rounded scrollbars, as in the Home Launcher: a thin handle with no arrow buttons that widens a little
+  under the pointer and darkens while dragged. It follows the light or dark look.
+
 ## [1.02] - 2026-11-23
 ### Added
 - **Other drives** tab beside NAS: how full the drives elsewhere are. Network drives mapped on this PC appear by
