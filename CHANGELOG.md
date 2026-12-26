@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.06] - 2026-12-26
+
+### Fixed
+- The install steps in the README now name the right folder (`Disk and NAS Health v1.06`) instead of an old v1.01 one.
+
 ## [1.05] - 2026-12-26
 
 ### Fixed
