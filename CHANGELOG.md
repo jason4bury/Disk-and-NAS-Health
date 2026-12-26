@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.05] - 2026-12-26
+
+### Fixed
+- If something goes wrong when you click a button, press a key or pick from a list, Disk and NAS Health now says so and keeps going, instead of closing. The error is written to its log.
+
 ## [1.04] - 2026-12-13
 
 ### Changed

@@ -35,7 +35,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Disk and NAS Health v<version>".
 $script:AppName     = 'Disk and NAS Health'
-$script:AppVersion  = '1.04'
+$script:AppVersion  = '1.05'
 $script:Description = 'PowerShell/WPF tool for checking free space, drive health and the biggest folders on a PC, a Synology NAS and other drives'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Disk-and-NAS-Health'
@@ -171,7 +171,7 @@ namespace HomeTools {
                 string start = NearestFolder(string.IsNullOrEmpty(SelectedPath) ? InitialDirectory : SelectedPath);
                 if (start != null) {
                     try { Guid g = typeof(IShellItem).GUID; IShellItem item; SHCreateItemFromParsingName(start, IntPtr.Zero, ref g, out item); dlg.SetFolder(item); }
-                    catch (Exception) { }
+                    catch (Exception) { }  // best effort: the picker opens in its usual folder instead
                 }
                 if (dlg.Show(OwnerHandle(owner)) != 0) { return Result("Cancel"); }
                 IShellItem result;
@@ -193,7 +193,7 @@ namespace HomeTools {
                     if (Directory.Exists(p)) { return p; }
                     p = Path.GetDirectoryName(p);
                 }
-            } catch (Exception) { }
+            } catch (Exception) { }  // best effort: a path Windows can't check has no nearest folder
             return null;
         }
 
@@ -209,7 +209,7 @@ namespace HomeTools {
                         return (IntPtr)helper.GetProperty("Handle").GetValue(w, null);
                     }
                 }
-            } catch (Exception) { }
+            } catch (Exception) { }  // best effort: the active window is used as the owner instead
             return GetActiveWindow();
         }
 
@@ -401,6 +401,19 @@ function Write-AppLog {
     try { Add-Content -LiteralPath $script:LogPath -Value ('{0}  {1}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $Message) -Encoding UTF8 }
     catch { Write-Verbose "Couldn't write the log: $($_.Exception.Message)" }
 }
+function Show-AppMessage([string]$Text) {
+    <# A plain message box over whichever of this tool's windows is in front. #>
+    [void][Windows.MessageBox]::Show($Text, $script:AppName, 'OK', 'Warning')
+}
+
+function Invoke-Safely([scriptblock]$Action) {
+    <# Runs a click or key handler. If it goes wrong, the tool says so and writes the log, instead of closing. #>
+    try { & $Action }
+    catch {
+        Write-AppLog "Error: $($_.Exception.Message) $($_.InvocationInfo.PositionMessage)"
+        Show-AppMessage "Something went wrong:`n`n$($_.Exception.Message)"
+    }
+}
 
 function Get-AssetBytes {
     <# An asset by file name, from assets\ (beside the script in a release, Source\assets\ in the repo). #>
@@ -560,7 +573,7 @@ function Test-DarkTheme {
     try {
         $v = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop
         return ($v.AppsUseLightTheme -eq 0)
-    } catch { return $false }
+    } catch { return $false }   # no setting means Windows' light default
 }
 
 function Set-ThemeBrush($Element) {
@@ -908,7 +921,7 @@ $script:PcWork = {
                         $o.Temperature = $c.Temperature; $o.TemperatureMax = $c.TemperatureMax; $o.Wear = $c.Wear
                         $o.PowerOnHours = $c.PowerOnHours; $o.ReadErrors = $c.ReadErrorsUncorrected; $o.WriteErrors = $c.WriteErrorsUncorrected
                     } else { $o.Counters = 'none' }
-                } catch { $o.Counters = 'none' }
+                } catch { $o.Counters = 'none' }   # not every disk or driver reports health counters
             }
             $r.Disks += [pscustomobject]$o
         }
@@ -1464,7 +1477,7 @@ function Show-PcHealth {
         $btn = New-Object Windows.Controls.Button
         $btn.Content = 'Restart as administrator'; $btn.Margin = '12,0,0,0'
         [Windows.Controls.DockPanel]::SetDock($btn, 'Right')
-        $btn.Add_Click({ Restart-Elevated })
+        $btn.Add_Click({ Invoke-Safely { Restart-Elevated } })
         [void]$note.Children.Add($btn)
         $txt = New-Text 'Running without administrator rights: free space and Windows'' health verdict are shown, but disk temperatures, wear and error counts need administrator rights.' 12.5 -Brush 'Muted'
         $txt.VerticalAlignment = 'Center'
@@ -1536,7 +1549,7 @@ function Show-OtherHealth {
         [void]$sp.Children.Add((New-Text 'Network drives mapped on this PC show here by themselves. To add a drive on another PC, share it there and add its address in Settings, such as \\OFFICE-PC\D or \\192.168.1.20\media. It works for Windows PCs and for Linux machines sharing with Samba.' 13 -Brush 'Muted' -Margin '0,6,0,12'))
         $bt = New-Object Windows.Controls.Button
         $bt.Content = 'Open Settings'; $bt.HorizontalAlignment = 'Left'
-        $bt.Add_Click({ Show-Settings })
+        $bt.Add_Click({ Invoke-Safely { Show-Settings } })
         [void]$sp.Children.Add($bt)
         [void]$panel.Children.Add($sp)
     }
@@ -1856,7 +1869,7 @@ function Initialize-MachineTab {
         [void]$sp.Children.Add((New-Text 'Add your NAS in Settings: a name, the SSH login (user@address) and the SSH port. Disk and NAS Health reads it over SSH with your key, read only: free space, RAID state, disk SMART health and the biggest folders.' 13 -Brush 'Muted' -Margin '0,6,0,12'))
         $b = New-Object Windows.Controls.Button
         $b.Content = 'Open Settings'; $b.HorizontalAlignment = 'Left'
-        $b.Add_Click({ Show-Settings })
+        $b.Add_Click({ Invoke-Safely { Show-Settings } })
         [void]$sp.Children.Add($b)
         $tab.Content = $sp.PSObject.BaseObject
         $tabs.Items.Insert(1, $tab)
@@ -2250,13 +2263,13 @@ function Show-Settings {
     $f = @{}
     foreach ($n in 'LstMachines', 'BtnAdd', 'BtnRemove', 'TxtName', 'TxtLogin', 'TxtPort', 'BtnTest', 'TxtTest', 'TxtWarn', 'TxtCrit', 'TxtHdd', 'TxtSsd', 'TxtRefresh', 'CmbTheme', 'TxtError', 'BtnSave', 'TxtOther', 'BtnOtherAdd', 'BtnOtherRemove') { $f[$n] = $w.FindName($n) }
     $f.TxtOther.Text = (@($script:Settings.OtherDrives) -join "`r`n")
-    $f.BtnOtherAdd.Add_Click({
+    $f.BtnOtherAdd.Add_Click({ Invoke-Safely {
             Add-Type -AssemblyName System.Windows.Forms
             $dlg = New-Object HomeTools.FolderDialog
             $dlg.Description = 'Choose a shared folder on another PC (Network), or a drive'
             if ($dlg.ShowDialog() -eq 'OK') { $b = $script:SettingsCtx.F.TxtOther; $b.Text = (($b.Text.TrimEnd() + "`r`n" + $dlg.SelectedPath).Trim()) }
-        })
-    $f.BtnOtherRemove.Add_Click({
+        } })
+    $f.BtnOtherRemove.Add_Click({ Invoke-Safely {
             $box = $script:SettingsCtx.F.TxtOther
             $lines = @($box.Text -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
             if (-not $lines.Count) { return }
@@ -2264,16 +2277,16 @@ function Show-Settings {
             foreach ($l in $lines) {
                 $mi = New-Object Windows.Controls.MenuItem
                 $mi.Header = $l.Replace('_', '__'); $mi.Tag = $l
-                $mi.Add_Click({ $bx = $script:SettingsCtx.F.TxtOther; $bx.Text = (@($bx.Text -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -ne $this.Tag }) -join "`r`n") })
+                $mi.Add_Click({ Invoke-Safely { $bx = $script:SettingsCtx.F.TxtOther; $bx.Text = (@($bx.Text -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -ne $this.Tag }) -join "`r`n") } })
                 [void]$menu.Items.Add($mi)
             }
             $menu.PlacementTarget = $this; $menu.Placement = 'Bottom'; $menu.IsOpen = $true
-        })
+        } })
     $work = New-Object Collections.ArrayList
     foreach ($m in @($script:Settings.Machines)) { [void]$work.Add(@{ Name = [string]$m.Name; Login = [string]$m.Login; Port = [string]$m.Port }) }
     $script:SettingsCtx = @{ Index = -1; Loading = $false; Work = $work; F = $f; Saved = $false }
 
-    $f.LstMachines.Add_SelectionChanged({
+    $f.LstMachines.Add_SelectionChanged({ Invoke-Safely {
             if ($script:SettingsCtx.Loading) { return }
             Save-SettingsField
             $i = $script:SettingsCtx.F.LstMachines.SelectedIndex
@@ -2285,27 +2298,27 @@ function Show-Settings {
                 $script:SettingsCtx.F.TxtName.Text = $it.Name; $script:SettingsCtx.F.TxtLogin.Text = $it.Login; $script:SettingsCtx.F.TxtPort.Text = $it.Port
             }
             $script:SettingsCtx.F.TxtTest.Text = ''
-        })
-    $f.TxtName.Add_LostFocus({
+        } })
+    $f.TxtName.Add_LostFocus({ Invoke-Safely {
             if ($script:SettingsCtx.Index -lt 0) { return }
             Save-SettingsField
             $i = $script:SettingsCtx.Index
             Update-MachineList $i
-        })
-    $f.BtnAdd.Add_Click({
+        } })
+    $f.BtnAdd.Add_Click({ Invoke-Safely {
             Save-SettingsField
             [void]$script:SettingsCtx.Work.Add(@{ Name = 'NAS'; Login = ''; Port = '' })
             Update-MachineList ($script:SettingsCtx.Work.Count - 1)
             $script:SettingsCtx.F.TxtLogin.Focus()
-        })
-    $f.BtnRemove.Add_Click({
+        } })
+    $f.BtnRemove.Add_Click({ Invoke-Safely {
             $i = $script:SettingsCtx.Index
             if ($i -lt 0) { return }
             $script:SettingsCtx.Work.RemoveAt($i)
             $script:SettingsCtx.Index = -1
             Update-MachineList ($i - 1)
-        })
-    $f.BtnTest.Add_Click({
+        } })
+    $f.BtnTest.Add_Click({ Invoke-Safely {
             Save-SettingsField
             if ($script:SettingsCtx.Index -lt 0) { return }
             $it = $script:SettingsCtx.Work[$script:SettingsCtx.Index]
@@ -2333,7 +2346,7 @@ else echo '##SMARTROOT'; fi
                 else { 'SMART needs a sudo rule for smartctl (see Help > NAS SMART); everything else works.' }
                 $c.F.TxtTest.Text = "Connected to $h. $smart"
             } $script:SettingsCtx $null
-        })
+        } })
 
     $f.TxtWarn.Text = [string](Get-SettingNumber 'WarnFreePercent' 15)
     $f.TxtCrit.Text = [string](Get-SettingNumber 'CritFreePercent' 5)
@@ -2343,7 +2356,7 @@ else echo '##SMARTROOT'; fi
     $f.CmbTheme.SelectedIndex = [Math]::Max(0, [array]::IndexOf(@('Auto', 'Light', 'Dark'), [string]$script:Settings.Theme))
     Update-MachineList 0
 
-    $f.BtnSave.Add_Click({
+    $f.BtnSave.Add_Click({ Invoke-Safely {
             Save-SettingsField
             $err = @()
             $names = @{}
@@ -2372,7 +2385,7 @@ else echo '##SMARTROOT'; fi
             Save-AppSetting
             $script:SettingsCtx.Saved = $true
             [Windows.Window]::GetWindow($this).Close()
-        })
+        } })
     [void]$w.ShowDialog()
 
     if ($script:SettingsCtx.Saved) {
@@ -2500,7 +2513,7 @@ function Show-About {
     $w.FindName('AboutData').Text         = "Settings and data: $script:DataDir"
     $w.FindName('AboutRepoText').Text     = $script:RepoUrl
     $w.FindName('AboutRepo').NavigateUri  = [Uri]$script:RepoUrl
-    $w.FindName('AboutRepo').Add_RequestNavigate({ param($s, $e) Start-Process $e.Uri.AbsoluteUri; $e.Handled = $true })
+    $w.FindName('AboutRepo').Add_RequestNavigate({ param($s, $e) Invoke-Safely { Start-Process $e.Uri.AbsoluteUri; $e.Handled = $true } })
     $w.FindName('AboutCopyright').Text    = "$script:Copyright  ·  MIT licence"
     $w.FindName('AboutClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
@@ -2692,15 +2705,15 @@ try {
     Restore-WindowPlace $window
 
     # Header buttons
-    $u.BtnAdmin.Add_Click({ Restart-Elevated })
-    $u.BtnRefresh.Add_Click({ Update-AllHealth })
-    $u.BtnCopy.Add_Click({ Copy-Text (Get-ReportText); $script:Ui.TxtStatus.Text = 'Report copied to the clipboard.' })
-    $u.BtnSettings.Add_Click({ Show-Settings })
-    $u.BtnHelp.Add_Click({ Show-Help })
-    $u.BtnAbout.Add_Click({ Show-About -Owner $script:Ui.Window })
+    $u.BtnAdmin.Add_Click({ Invoke-Safely { Restart-Elevated } })
+    $u.BtnRefresh.Add_Click({ Invoke-Safely { Update-AllHealth } })
+    $u.BtnCopy.Add_Click({ Invoke-Safely { Copy-Text (Get-ReportText); $script:Ui.TxtStatus.Text = 'Report copied to the clipboard.' } })
+    $u.BtnSettings.Add_Click({ Invoke-Safely { Show-Settings } })
+    $u.BtnHelp.Add_Click({ Invoke-Safely { Show-Help } })
+    $u.BtnAbout.Add_Click({ Invoke-Safely { Show-About -Owner $script:Ui.Window } })
 
     # Biggest folders
-    $u.CmbWhere.Add_SelectionChanged({
+    $u.CmbWhere.Add_SelectionChanged({ Invoke-Safely {
             $new = [string]$script:Ui.CmbWhere.SelectedItem
             if (-not $new -or ($new -eq $script:Where -and $script:Ui.TxtPath.Text)) { return }
             Save-FolderPath
@@ -2714,38 +2727,38 @@ try {
             $script:Ui.MnuExplorer.IsEnabled = $isPc
             $script:Ui.TxtFilesTitle.Text = if ($isPc) { 'Largest files' } else { 'Largest files (this PC only)' }
             $script:Ui.TxtScan.Text = if ($isPc) { 'Choose a folder or drive and press Scan.' } else { "Choose a folder on $new (such as /volume1) and press Scan. It's measured with du over SSH." }
-        })
-    $u.BtnScan.Add_Click({ Start-FolderScan $script:Ui.TxtPath.Text -Force })
-    $u.BtnStop.Add_Click({ Stop-FolderScan })
-    $u.BtnUp.Add_Click({ Open-ParentFolder })
-    $u.TxtPath.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Return') { Start-FolderScan $script:Ui.TxtPath.Text; $e.Handled = $true } })
-    $u.BtnBrowse.Add_Click({
+        } })
+    $u.BtnScan.Add_Click({ Invoke-Safely { Start-FolderScan $script:Ui.TxtPath.Text -Force } })
+    $u.BtnStop.Add_Click({ Invoke-Safely { Stop-FolderScan } })
+    $u.BtnUp.Add_Click({ Invoke-Safely { Open-ParentFolder } })
+    $u.TxtPath.Add_KeyDown({ param($s, $e) Invoke-Safely { if ($e.Key -eq 'Return') { Start-FolderScan $script:Ui.TxtPath.Text; $e.Handled = $true } } })
+    $u.BtnBrowse.Add_Click({ Invoke-Safely {
             $dlg = New-Object HomeTools.FolderDialog
             $dlg.Description = 'Folder or drive to measure'
             if ($script:Ui.TxtPath.Text -and (Test-Path -LiteralPath $script:Ui.TxtPath.Text)) { $dlg.SelectedPath = $script:Ui.TxtPath.Text }
             if ($dlg.ShowDialog() -eq 'OK') { $script:Ui.TxtPath.Text = $dlg.SelectedPath; Start-FolderScan $dlg.SelectedPath -Force }
             $dlg.Dispose()
-        })
-    $u.LstFolders.Add_MouseDoubleClick({ Open-FolderRow $script:Ui.LstFolders.SelectedItem })
+        } })
+    $u.LstFolders.Add_MouseDoubleClick({ Invoke-Safely { Open-FolderRow $script:Ui.LstFolders.SelectedItem } })
     $u.LstFolders.Add_KeyDown({
-            param($s, $e)
+            param($s, $e) Invoke-Safely {
             if ($e.Key -eq 'Return') { Open-FolderRow $script:Ui.LstFolders.SelectedItem; $e.Handled = $true }
             elseif ($e.Key -eq 'Back') { Open-ParentFolder; $e.Handled = $true }
-        })
-    $u.LstFiles.Add_KeyDown({ param($s, $e) if ($e.Key -eq 'Back') { Open-ParentFolder; $e.Handled = $true } })
-    $u.LstFiles.Add_MouseDoubleClick({ $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Open-InExplorer $f.Path -Select } })
-    $u.MnuOpen.Add_Click({ Open-FolderRow $script:Ui.LstFolders.SelectedItem })
-    $u.MnuExplorer.Add_Click({ $r = $script:Ui.LstFolders.SelectedItem; if ($r) { Open-InExplorer $r.Path } })
-    $u.MnuCopyFolder.Add_Click({ $r = $script:Ui.LstFolders.SelectedItem; if ($r) { Copy-Text $r.Path } })
-    $u.MnuShowFile.Add_Click({ $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Open-InExplorer $f.Path -Select } })
-    $u.MnuCopyFile.Add_Click({ $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Copy-Text $f.Path } })
+        } })
+    $u.LstFiles.Add_KeyDown({ param($s, $e) Invoke-Safely { if ($e.Key -eq 'Back') { Open-ParentFolder; $e.Handled = $true } } })
+    $u.LstFiles.Add_MouseDoubleClick({ Invoke-Safely { $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Open-InExplorer $f.Path -Select } } })
+    $u.MnuOpen.Add_Click({ Invoke-Safely { Open-FolderRow $script:Ui.LstFolders.SelectedItem } })
+    $u.MnuExplorer.Add_Click({ Invoke-Safely { $r = $script:Ui.LstFolders.SelectedItem; if ($r) { Open-InExplorer $r.Path } } })
+    $u.MnuCopyFolder.Add_Click({ Invoke-Safely { $r = $script:Ui.LstFolders.SelectedItem; if ($r) { Copy-Text $r.Path } } })
+    $u.MnuShowFile.Add_Click({ Invoke-Safely { $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Open-InExplorer $f.Path -Select } } })
+    $u.MnuCopyFile.Add_Click({ Invoke-Safely { $f = $script:Ui.LstFiles.SelectedItem; if ($f) { Copy-Text $f.Path } } })
 
     # Keys for the whole window
     $window.Add_PreviewKeyDown({
-            param($s, $e)
+            param($s, $e) Invoke-Safely {
             if ($e.Key -eq 'F5') { Update-AllHealth; $e.Handled = $true }
             elseif ($e.Key -eq 'F1') { Show-Help; $e.Handled = $true }
-        })
+        } })
 
     # Timers: background results (UI thread), scan progress, and the automatic re-check
     $script:PollTimer = New-Object Windows.Threading.DispatcherTimer
@@ -2755,24 +2768,24 @@ try {
             catch { Show-Problem "Something went wrong: $($_.Exception.Message)" }
         })
     $script:RefreshTimer = New-Object Windows.Threading.DispatcherTimer
-    $script:RefreshTimer.Add_Tick({ Update-AllHealth })
+    $script:RefreshTimer.Add_Tick({ Invoke-Safely { Update-AllHealth } })
 
     $window.Add_Closing({
-            param($s, $e)
+            param($s, $e) Invoke-Safely {
             Write-AppLog 'Closed.'
             if ($script:ScanState) { $script:ScanState.Cancel = $true }
             if ($script:SshControl) { $script:SshControl.Cancel = $true }
             Save-FolderPath
             Save-WindowPlace $s
             Save-AppSetting
-        })
-    $window.Add_ContentRendered({
+        } })
+    $window.Add_ContentRendered({ Invoke-Safely {
             Initialize-MachineTab
             Show-PcHealth
             Set-RefreshTimer
             $script:PollTimer.Start()
             Update-AllHealth
-        })
+        } })
 
     Write-AppLog "Started v$script:AppVersion from $script:ProgramDir$(if ($script:IsAdmin) { ' (administrator)' })"
     [void]$window.ShowDialog()
