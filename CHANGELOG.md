@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [1.06] - 2026-12-26
 
+### Changed
+- Easier-to-see scrollbars in the light look: the scrollbar handle is now a darker shade, so it stands out from the window behind it. The dark look is unchanged.
+
 ### Fixed
 - The install steps in the README now name the right folder (`Disk and NAS Health v1.06`) instead of an old v1.01 one.
 

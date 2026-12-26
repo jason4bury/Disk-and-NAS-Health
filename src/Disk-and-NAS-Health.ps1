@@ -559,7 +559,7 @@ function Get-SettingNumber([string]$Name, [double]$Default) {
 $script:Palettes = @{
     Light = @{ Bg = '#F3F4F6'; Header = '#FFFFFF'; Card = '#FFFFFF'; Input = '#FFFFFF'; Fg = '#1F2937'; Muted = '#6B7280'; Border = '#E2E5E9'
                Accent = '#2563EB'; Good = '#15803D'; Warn = '#B45309'; Bad = '#DC2626'; Unknown = '#8A9099'; BarBg = '#E5E7EB'; BtnBg = '#F9FAFB'; Banner = '#FEF3C7'
-               ScrollThumb = '#C9CDD8'; ScrollThumbHover = '#8A90A2'; ScrollThumbDrag = '#5A6072' }
+               ScrollThumb = '#83899B'; ScrollThumbHover = '#6B7183'; ScrollThumbDrag = '#4F5566' }
     Dark  = @{ Bg = '#1C1D20'; Header = '#25272B'; Card = '#2B2D31'; Input = '#1F2023'; Fg = '#E6E7EA'; Muted = '#A0A4AB'; Border = '#3C3F45'
                Accent = '#5B9BFF'; Good = '#34C46A'; Warn = '#F2A93B'; Bad = '#FF6B6B'; Unknown = '#8A9099'; BarBg = '#3C3F45'; BtnBg = '#33363B'; Banner = '#3D3420'
                ScrollThumb = '#3E4350'; ScrollThumbHover = '#8E95A6'; ScrollThumbDrag = '#A3A9B8' }
