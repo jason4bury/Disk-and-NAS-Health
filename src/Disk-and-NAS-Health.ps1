@@ -35,7 +35,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "Disk and NAS Health v<version>".
 $script:AppName     = 'Disk and NAS Health'
-$script:AppVersion  = '1.06'
+$script:AppVersion  = '1.07'
 $script:Description = 'PowerShell/WPF tool for checking free space, drive health and the biggest folders on a PC, a Synology NAS and other drives'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/Disk-and-NAS-Health'
@@ -2400,74 +2400,151 @@ else echo '##SMARTROOT'; fi
 # ---------------------------------------------------------------------------
 #  Help
 # ---------------------------------------------------------------------------
-$script:HelpText = @(
-    @('h', 'What it shows'),
-    @('p', 'Disk and NAS Health checks your drives in one window: how full each one is, whether the disks themselves are healthy, and which folders take the space. It only reads. It never writes to, tests, formats or changes a disk, here or on the NAS.'),
-    @('p', 'The line under the title sums it up: green when everything looks healthy, amber for warnings and red for problems. Hover over it for the full list. Each tab has a coloured dot too, and its own list at the top.'),
-    @('h', 'This PC'),
-    @('p', 'Drives: free space on every fixed and removable drive letter. Amber below the warning level and red below the problem level (15% and 5% to start with, set in Settings).'),
-    @('p', 'Physical disks: what Windows knows about each disk (Get-PhysicalDisk): model, NVMe, SATA or USB, SSD or HDD, size, which drive letters are on it, and Windows'' health verdict (Healthy, Warning or Unhealthy).'),
-    @('p', 'Run as administrator (the button in the header or on the tab) to see each disk''s own counters as well: temperature, wear (how much of an SSD''s rated life is used), power-on hours and uncorrected read and write errors. Windows only shares these with administrators. USB drives often report none.'),
-    @('h', 'NAS'),
-    @('p', 'Each machine in Settings gets its own tab. Disk and NAS Health connects with Windows'' own ssh.exe and your SSH key (no password prompts), sends one read-only script and reads the answer:'),
-    @('b', 'System: host name, DSM version, uptime, load, memory and temperature.'),
-    @('b', 'Volumes: free space on each /volume (df).'),
-    @('b', 'RAID: each array from /proc/mdstat, with Healthy, Degraded, Rebuilding (with progress and time left) or data scrubbing. md0 and md1 are DSM''s own system and swap partitions, mirrored on every disk.'),
-    @('b', 'Disks: model, size and type of each disk, and its SMART health from smartctl: overall result, temperature, power-on hours, reallocated, pending and uncorrectable sectors and cable (CRC) errors, or wear and media errors for NVMe.'),
-    @('p', 'Problems: SMART failing, pending or uncorrectable sectors, a degraded array, a worn-out SSD. Warnings: reallocated sectors, a disk running hot, an array rebuilding, low free space.'),
-    @('h', 'NAS SMART'),
-    @('p', 'smartctl has to run as root. Over SSH your user isn''t root, so SMART only shows if sudo lets your user run smartctl without a password. Everything else works without it. To allow it, sign in to the NAS over SSH yourself and run these (sudo -i asks for your DSM password; put your SSH user name in place of YOURUSER):'),
-    @('code', "sudo -i`ncommand -v smartctl`necho 'YOURUSER ALL=(root) NOPASSWD: /usr/bin/smartctl' > /etc/sudoers.d/disk-nas-health`nchmod 440 /etc/sudoers.d/disk-nas-health`nexit"),
-    @('p', 'Use the path that command -v smartctl printed if it isn''t /usr/bin/smartctl. Settings > Test connection then says "SMART can be read". A big DSM update can remove the file; just add it again.'),
-    @('h', 'Other drives'),
-    @('p', 'Other drives shows how full the drives elsewhere are: network drives mapped on this PC (they appear by themselves) and shared folders on other PCs that you list in Settings, such as \\OFFICE-PC\D or \\192.168.1.20\media. Windows PCs share a drive with Properties > Sharing; Linux machines can share with Samba. Only free space is shown, as the disks belong to the other PC: for its disk health, run Disk and NAS Health there, or add it as a machine over SSH like the NAS. A drive that can''t be reached shows as Offline.'),
-    @('h', 'Biggest folders'),
-    @('p', 'Pick This PC or a NAS, type or browse to a folder and press Scan. You get its folders, biggest first, with their share of the total, and (on this PC) the largest files underneath. Double-click a folder to go into it, Up or Backspace to go back. Right-click for Open in Explorer and Copy path.'),
-    @('p', 'This PC: one scan lists every folder underneath and adds up the file sizes, so going in and out afterwards is instant (down to five levels; deeper folders are scanned when you open them). It only reads folder listings, never the files. Junctions and links are skipped so nothing is counted twice, and OneDrive files that are online-only count as 0, because they use no space. Folders Windows won''t let you read (System Volume Information) are skipped; running as administrator reads more of them.'),
-    @('p', 'NAS: du measures the folder over SSH, one level at a time. A whole volume can take a few minutes the first time. Folders your SSH user can''t read (some of DSM''s @ folders) aren''t counted, and the line above the list says how many.'),
-    @('p', 'Stop ends a scan early; what was measured so far is shown.'),
-    @('h', 'Settings'),
-    @('b', 'Machines: name, SSH login (user@address) and port. The first time, they''re copied from Homelab or Docker Container Manager if you use them. Test connection checks SSH and whether SMART can be read.'),
-    @('b', 'Warning and problem levels for free space, the temperature above which a hard disk or SSD gets a warning, how often to check again by itself, and the theme.'),
-    @('p', 'Settings are kept in %APPDATA%\Disk and NAS Health, with a log of anything that went wrong.'),
-    @('h', 'Keys'),
-    @('b', 'F5: check everything again.  F1: this help.  Backspace (in Biggest folders): up one folder.  Enter in the folder box: scan.'),
-    @('h', 'Copy report'),
-    @('p', 'Copies a plain-text summary of everything (drives, disks, NAS, and the list of warnings and problems) to the clipboard, to paste into a note or a message.')
-)
+$script:HelpText = @'
+=== Getting started
+## What it shows
+Disk and NAS Health checks your drives in one window: how full each one is, whether the disks themselves are healthy, and which folders take the space. It only reads. It never writes to, tests, formats or changes a disk, here or on the NAS.
+The line under the title sums it up: green when everything looks healthy, amber for warnings and red for problems. Hover over it for the full list. Each tab has a coloured dot too, and its own list at the top.
+## Copy report
+Copies a plain-text summary of everything (drives, disks, NAS, and the list of warnings and problems) to the clipboard, to paste into a note or a message.
+
+=== This PC
+## Drives
+Free space on every fixed and removable drive letter. Amber below the warning level and red below the problem level (15% and 5% to start with, set in Settings).
+## Physical disks
+What Windows knows about each disk (Get-PhysicalDisk): model, NVMe, SATA or USB, SSD or HDD, size, which drive letters are on it, and Windows' health verdict (Healthy, Warning or Unhealthy).
+## Run as administrator
+Run as administrator (the button in the header or on the tab) to see each disk's own counters as well: temperature, wear (how much of an SSD's rated life is used), power-on hours and uncorrected read and write errors. Windows only shares these with administrators. USB drives often report none.
+## Other drives
+Other drives shows how full the drives elsewhere are: network drives mapped on this PC (they appear by themselves) and shared folders on other PCs that you list in Settings, such as \\OFFICE-PC\D or \\192.168.1.20\media. Windows PCs share a drive with Properties > Sharing; Linux machines can share with Samba.
+Only free space is shown, as the disks belong to the other PC: for its disk health, run Disk and NAS Health there, or add it as a machine over SSH like the NAS. A drive that can't be reached shows as Offline.
+
+=== NAS
+## The NAS tabs
+Each machine in Settings gets its own tab. Disk and NAS Health connects with Windows' own ssh.exe and your SSH key (no password prompts), sends one read-only script and reads the answer:
+- System: host name, DSM version, uptime, load, memory and temperature.
+- Volumes: free space on each /volume (df).
+- RAID: each array from /proc/mdstat, with Healthy, Degraded, Rebuilding (with progress and time left) or data scrubbing. md0 and md1 are DSM's own system and swap partitions, mirrored on every disk.
+- Disks: model, size and type of each disk, and its SMART health from smartctl: overall result, temperature, power-on hours, reallocated, pending and uncorrectable sectors and cable (CRC) errors, or wear and media errors for NVMe.
+Problems: SMART failing, pending or uncorrectable sectors, a degraded array, a worn-out SSD. Warnings: reallocated sectors, a disk running hot, an array rebuilding, low free space.
+## NAS SMART
+smartctl has to run as root. Over SSH your user isn't root, so SMART only shows if sudo lets your user run smartctl without a password. Everything else works without it. To allow it, sign in to the NAS over SSH yourself and run these (sudo -i asks for your DSM password; put your SSH user name in place of YOURUSER):
+> sudo -i
+> command -v smartctl
+> echo 'YOURUSER ALL=(root) NOPASSWD: /usr/bin/smartctl' > /etc/sudoers.d/disk-nas-health
+> chmod 440 /etc/sudoers.d/disk-nas-health
+> exit
+Use the path that command -v smartctl printed if it isn't /usr/bin/smartctl. Settings > Test connection then says "SMART can be read". A big DSM update can remove the file; just add it again.
+
+=== Biggest folders
+## Scanning a folder
+Pick This PC or a NAS, type or browse to a folder and press Scan. You get its folders, biggest first, with their share of the total, and (on this PC) the largest files underneath.
+- Double-click a folder to go into it, Up or Backspace to go back.
+- Right-click for Open in Explorer and Copy path.
+- Stop ends a scan early; what was measured so far is shown.
+## On this PC
+One scan lists every folder underneath and adds up the file sizes, so going in and out afterwards is instant (down to five levels; deeper folders are scanned when you open them). It only reads folder listings, never the files. Junctions and links are skipped so nothing is counted twice, and OneDrive files that are online-only count as 0, because they use no space. Folders Windows won't let you read (System Volume Information) are skipped; running as administrator reads more of them.
+## On the NAS
+du measures the folder over SSH, one level at a time. A whole volume can take a few minutes the first time. Folders your SSH user can't read (some of DSM's @ folders) aren't counted, and the line above the list says how many.
+
+=== More
+## Settings
+- Machines: name, SSH login (user@address) and port. The first time, they're copied from Homelab or Docker Container Manager if you use them. Test connection checks SSH and whether SMART can be read.
+- Warning and problem levels for free space, the temperature above which a hard disk or SSD gets a warning, how often to check again by itself, and the theme.
+Settings are kept in %APPDATA%\Disk and NAS Health, with a log of anything that went wrong.
+## Keys
+- F5: check everything again.
+- F1: this help.
+- Backspace (in Biggest folders): up one folder.
+- Enter in the folder box: scan.
+'@
 
 function Show-Help {
-    $xaml = @'
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Help" Width="700" Height="640" ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13"
-        Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}" UseLayoutRounding="True">
-    <Window.Resources><!--STYLES--></Window.Resources>
-    <DockPanel>
-        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="16,10">
-            <Button x:Name="BtnClose" Content="Close" HorizontalAlignment="Right" MinWidth="80" IsCancel="True" IsDefault="True"/>
-        </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Body" Margin="22,14,22,18"/></ScrollViewer>
-    </DockPanel>
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. Lines starting > are shown as a box to copy from. #>
+    param([string]$Topic = 'Getting started')
+    $x = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{DynamicResource Bg}" Foreground="{DynamicResource Fg}">
+  <Window.Resources><!--STYLES--></Window.Resources>
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
+    <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
+    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
+  </DockPanel>
 </Window>
 '@
-    $w = New-XamlWindow $xaml
+    $w = New-XamlWindow $x
     $w.Owner = $script:Ui.Window; $w.Icon = $script:Ui.Window.Icon
-    $body = $w.FindName('Body')
-    foreach ($item in $script:HelpText) {
-        switch ($item[0]) {
-            'h' { [void]$body.Children.Add((New-Text $item[1] 16 -Bold -Margin '0,12,0,4')) }
-            'p' { [void]$body.Children.Add((New-Text $item[1] 13 -Margin '0,3,0,3')) }
-            'b' { [void]$body.Children.Add((New-Text ("•  " + $item[1]) 13 -Margin '12,2,0,2')) }
-            'code' {
-                $tb = New-Object Windows.Controls.TextBox
-                $tb.Text = $item[1]; $tb.IsReadOnly = $true; $tb.FontFamily = 'Consolas'; $tb.FontSize = 12.5; $tb.Margin = '0,6,0,6'; $tb.Padding = '8,6'
-                $body.Children.Add($tb) | Out-Null
-            }
-        }
+    $w.Title = "$script:AppName Help"
+    $pages = [ordered]@{}
+    $name = ''
+    foreach ($line in ($script:HelpText -split "`r?`n")) {
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
-    $w.FindName('BtnClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('AccentButton') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $fgp = [Windows.Controls.TextBlock]::ForegroundProperty
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        $code = $null
+        foreach ($line in $st.Pages[$Page]) {
+            if ($line -match '^> ?(.*)$') {
+                if ($code) { $code.Text += "`n" + $Matches[1] }
+                else {
+                    $code = New-Object Windows.Controls.TextBox
+                    $code.Text = $Matches[1]; $code.IsReadOnly = $true; $code.FontFamily = 'Consolas'; $code.FontSize = 13; $code.Margin = '6,4,0,10'; $code.Padding = '8,6'
+                    [void]$hostPanel.Children.Add($code)
+                }
+                continue
+            }
+            $code = $null
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.SetResourceReference($fgp, 'Accent'); $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.SetResourceReference($fgp, 'Accent'); $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
+    $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
 
