@@ -43,9 +43,9 @@ Disk and NAS Health is a PowerShell/WPF tool that checks every drive on your PC 
 
 ## 📦 Installation
 
-1. Download `Disk-and-NAS-Health-v1.06.zip` from the [latest release](../../releases/latest).
-2. Right-click the zip, choose **Properties**, tick **Unblock** and click OK, *before* extracting it. (Or, after extracting, run `Get-ChildItem -Recurse 'Disk and NAS Health v1.06' | Unblock-File` in PowerShell.) Files from the internet carry Windows' Mark of the Web, which makes Windows warn about or block scripts.
-3. Extract it anywhere. You get a `Disk and NAS Health v1.06` folder.
+1. Download `Disk-and-NAS-Health-v1.07.zip` from the [latest release](../../releases/latest).
+2. Right-click the zip, choose **Properties**, tick **Unblock** and click OK, *before* extracting it. (Or, after extracting, run `Get-ChildItem -Recurse 'Disk and NAS Health v1.07' | Unblock-File` in PowerShell.) Files from the internet carry Windows' Mark of the Web, which makes Windows warn about or block scripts.
+3. Extract it anywhere. You get a `Disk and NAS Health v1.07` folder.
 4. Double-click **Disk and NAS Health.cmd** in that folder. It makes a **Disk and NAS Health** shortcut in the folder and in the Start menu, then starts it.
 
 From then on, start it from the shortcut or the Start menu, and pin it to the taskbar if you like: it starts without a console window and shows its own icon. For a new version, extract it and run its .cmd once; the Start menu shortcut then points at the new folder. Settings are kept in `%APPDATA%\Disk and NAS Health`, so they carry over.
